@@ -2,7 +2,7 @@
   ******************************************************************************
   * @file    rtc.c
   * @author  Frederic Pillon
-  * @brief   Provides a RTC driver
+  * @brief   Implements the STM32 RTC HAL driver.
   *
   ******************************************************************************
   * @attention
@@ -42,11 +42,10 @@
 #if !defined(HAL_RTC_MODULE_ONLY) && \
     (defined(HAL_RTC_MODULE_ENABLED) || (defined(USE_HAL_RTC_MODULE) && (USE_HAL_RTC_MODULE == 1)))
 #if defined(STM32MP1xx)
-  /**
-  * Currently there is no RTC driver for STM32MP1xx. If RTC is used in the future
-  * the function call HAL_RCCEx_PeriphCLKConfig() shall be done under
-  * if(IS_ENGINEERING_BOOT_MODE()), since clock source selection is done by
-  * First Stage Boot Loader on Cortex-A.
+  /*
+  * There is no RTC driver for STM32MP1xx. If RTC support is added in the future,
+  * HAL_RCCEx_PeriphCLKConfig() must run under if(IS_ENGINEERING_BOOT_MODE()),
+  * because the Cortex-A First Stage Boot Loader selects the clock source.
   */
   #error "RTC shall not be handled by Arduino in STM32MP1xx."
 #endif /* STM32MP1xx */
@@ -59,9 +58,7 @@ extern "C" {
 #if defined(USE_HALV2_DRIVER)
 #define IS_RTC_ASYNCH_PREDIV(PREDIV)   ((PREDIV) <= 0x7FU)
 /* ToDo: check if mode is needed */
-/**
-  * Test synchronous prescaler value if mode is HAL_RTC_MODE_BCD.
-  */
+/* Test the synchronous prescaler value when mode is HAL_RTC_MODE_BCD. */
 /* #define IS_RTC_SYNCH_PREDIV(prediv, mode) (((mode) != HAL_RTC_MODE_BCD) || ((prediv) <= 0x7FFFU))*/
 #define IS_RTC_SYNCH_PREDIV(PREDIV)    ((PREDIV) <= 0x7FFFU)
 #endif
@@ -122,6 +119,11 @@ static void RTC_BinaryConf(binaryMode_t mode);
 static void RTC_SetBinaryConf(void);
 #endif
 
+/**
+ * @brief Computes the floor of the base-2 logarithm.
+ * @param x Positive integer input.
+ * @return floor(log2(x)) when x is positive; otherwise zero.
+ */
 static inline int _log2(int x)
 {
   return (x > 0) ? (sizeof(int) * 8 - __builtin_clz(x) - 1) : 0;
@@ -129,22 +131,13 @@ static inline int _log2(int x)
 
 /* Exported functions --------------------------------------------------------*/
 #if !defined(USE_HALV2_DRIVER)
-/**
-  * @brief Get pointer to RTC_HandleTypeDef
-  * @param None
-  * @retval pointer to RTC_HandleTypeDef
-  */
+
 RTC_HandleTypeDef *RTC_GetHandle(void)
 {
   return &RtcHandle;
 }
 #endif /* !USE_HALV2_DRIVER */
 
-/**
-  * @brief Set RTC clock source
-  * @param source: RTC clock source: LSE, LSI or HSE
-  * @retval None
-  */
 void RTC_SetClockSource(sourceClock_t source)
 {
   clkSrc = source;
@@ -207,15 +200,11 @@ void RTC_SetClockSource(sourceClock_t source)
 }
 
 /**
-  * @brief RTC clock initialization
-  *        This function configures the hardware resources used.
-  * @param source: RTC clock source: LSE, LSI or HSE
-  * @note  Care must be taken when HAL_RCCEx_PeriphCLKConfig() is used to select
-  *        the RTC clock source; in this case the Backup domain will be reset in
-  *        order to modify the RTC Clock source, as consequence RTC registers (including
-  *        the backup registers) and RCC_CSR register are set to their reset values.
-  * @retval None
-  */
+ * @brief Configures the RTC peripheral clock and selected clock source.
+ * @param source RTC clock source.
+ * @note Selecting the source through HAL_RCCEx_PeriphCLKConfig() resets the
+ *       backup domain, including RTC and backup registers.
+ */
 static void RTC_initClock(sourceClock_t source)
 {
 #if defined(USE_HALV2_DRIVER)
@@ -325,14 +314,6 @@ static void RTC_initClock(sourceClock_t source)
 #endif /* USE_HALV2_DRIVER */
 }
 
-/**
-  * @brief set user (a)synchronous prescaler values.
-  * @param asynch: asynchronous prescaler value in range 0 - PREDIVA_MAX
-  * @note   Reset value: RTC_AUTO_1_SECOND for STM32F1xx series, else (PREDIVA_MAX + 1)
-  * @param synch: synchronous prescaler value in range 0 - PREDIVS_MAX
-  * @note   Reset value: (PREDIVS_MAX + 1), not used for STM32F1xx series.
-  * @retval None
-  */
 void RTC_setPrediv(uint32_t asynch, uint32_t synch)
 {
 #if defined(STM32F1xx)
@@ -354,15 +335,6 @@ void RTC_setPrediv(uint32_t asynch, uint32_t synch)
 #endif /* STM32F1xx */
 }
 
-
-/**
-  * @brief get user (a)synchronous prescaler values if set else computed ones
-  *        for the current clock source.
-  * @param asynch: pointer where return asynchronous prescaler value.
-  * @param synch: pointer where return synchronous prescaler value,
-  *         not used for STM32F1xx series.
-  * @retval None
-  */
 void RTC_getPrediv(uint32_t *asynch, uint32_t *synch)
 {
 #if defined(STM32F1xx)
@@ -398,12 +370,10 @@ void RTC_getPrediv(uint32_t *asynch, uint32_t *synch)
 
 #if !defined(STM32F1xx)
 /**
-  * @brief Compute (a)synchronous prescaler
-  *        RTC prescalers are compute to obtain the RTC clock to 1Hz. See AN4759.
-  * @param asynch: pointer where return asynchronous prescaler value.
-  * @param synch: pointer where return synchronous prescaler value.
-  * @retval None
-  */
+ * @brief Computes prescalers for a 1 Hz RTC calendar clock.
+ * @param asynch Receives the asynchronous prescaler.
+ * @param synch Receives the synchronous prescaler.
+ */
 static void RTC_computePrediv(uint32_t *asynch, uint32_t *synch)
 {
   uint32_t predivS = PREDIVS_MAX + 1;
@@ -443,6 +413,10 @@ static void RTC_computePrediv(uint32_t *asynch, uint32_t *synch)
 #endif /* !STM32F1xx */
 
 #if defined(LL_RTC_BINARY_NONE)
+/**
+ * @brief Configures the selected RTC binary mode.
+ * @param mode BCD, binary, or mixed RTC mode.
+ */
 static void RTC_BinaryConf(binaryMode_t mode)
 {
 #if defined(USE_HALV2_DRIVER)
@@ -514,6 +488,9 @@ static void RTC_BinaryConf(binaryMode_t mode)
 #error "RTC_BINARY_MIX_BCDU_n and LL_RTC_BINARY_MIX_BCDU_n do not match"
 #endif
 #endif /* !USE_HALV2_DRIVER */
+/**
+ * @brief Applies the configured binary mode and mixed-mode BCD update setting.
+ */
 static void RTC_SetBinaryConf(void)
 {
 #if defined(USE_HALV2_DRIVER)
@@ -544,17 +521,6 @@ static void RTC_SetBinaryConf(void)
 }
 #endif /* LL_RTC_BINARY_NONE */
 
-/**
-  * @brief RTC Initialization
-  *        This function configures the RTC time and calendar. By default, the
-  *        RTC is set to the 1st January 2001
-  *        Note: year 2000 is invalid as it is the hardware reset value and doesn't raise INITS flag
-  * @param format: enable the RTC in 12 or 24 hours mode
-  * @param mode: enable the RTC in BCD or Mix or Binary mode
-  * @param source: RTC clock source: LSE, LSI or HSE
-  * @param reset: force RTC reset, even if previously configured
-  * @retval True if RTC is reinitialized, else false
-  */
 bool RTC_init(hourFormat_t format, binaryMode_t mode, sourceClock_t source, bool reset)
 {
   bool reinit = false;
@@ -821,11 +787,6 @@ bool RTC_init(hourFormat_t format, binaryMode_t mode, sourceClock_t source, bool
   return reinit;
 }
 
-/**
-  * @brief RTC deinitialization. Stop the RTC.
-  * @param reset_cb: reset user callback
-  * @retval None
-  */
 void RTC_DeInit(bool reset_cb)
 {
 #if defined(USE_HALV2_DRIVER)
@@ -869,10 +830,6 @@ void RTC_DeInit(bool reset_cb)
   }
 }
 
-/**
-  * @brief Check if time is already set
-  * @retval True if set else false
-  */
 bool RTC_IsConfigured(void)
 {
 #if defined(STM32F1xx)
@@ -889,15 +846,6 @@ bool RTC_IsConfigured(void)
 #endif
 }
 
-/**
-  * @brief Set RTC time
-  * @param hours: 0-12 or 0-23. Depends on the format used.
-  * @param minutes: 0-59
-  * @param seconds: 0-59
-  * @param subSeconds: 0-999 (not used)
-  * @param period: select HOUR_AM or HOUR_PM period in case RTC is set in 12 hours mode. Else ignored.
-  * @retval None
-  */
 void RTC_SetTime(uint8_t hours, uint8_t minutes, uint8_t seconds, uint32_t subSeconds, hourAM_PM_t period)
 {
 #if defined(USE_HALV2_DRIVER)
@@ -952,15 +900,6 @@ void RTC_SetTime(uint8_t hours, uint8_t minutes, uint8_t seconds, uint32_t subSe
 #endif /* USE_HALV2_DRIVER */
 }
 
-/**
-  * @brief Get RTC time
-  * @param hours: 0-12 or 0-23. Depends on the format used.
-  * @param minutes: 0-59
-  * @param seconds: 0-59
-  * @param subSeconds: 0-999 (optional could be NULL)
-  * @param period: HOUR_AM or HOUR_PM period in case RTC is set in 12 hours mode (optional could be NULL).
-  * @retval None
-  */
 void RTC_GetTime(uint8_t *hours, uint8_t *minutes, uint8_t *seconds, uint32_t *subSeconds, hourAM_PM_t *period)
 {
 #if defined(USE_HALV2_DRIVER)
@@ -1047,14 +986,6 @@ void RTC_GetTime(uint8_t *hours, uint8_t *minutes, uint8_t *seconds, uint32_t *s
 #endif /* USE_HALV2_DRIVER */
 }
 
-/**
-  * @brief Set RTC calendar
-  * @param year: 0-99
-  * @param month: 1-12
-  * @param day: 1-31
-  * @param wday: 1-7
-  * @retval None
-  */
 void RTC_SetDate(uint8_t year, uint8_t month, uint8_t day, uint8_t wday)
 {
 #if defined(USE_HALV2_DRIVER)
@@ -1087,14 +1018,6 @@ void RTC_SetDate(uint8_t year, uint8_t month, uint8_t day, uint8_t wday)
 #endif
 }
 
-/**
-  * @brief Get RTC calendar
-  * @param year: 0-99
-  * @param month: 1-12
-  * @param day: 1-31
-  * @param wday: 1-7
-  * @retval None
-  */
 void RTC_GetDate(uint8_t *year, uint8_t *month, uint8_t *day, uint8_t *wday)
 {
 #if defined(USE_HALV2_DRIVER)
@@ -1120,20 +1043,6 @@ void RTC_GetDate(uint8_t *year, uint8_t *month, uint8_t *day, uint8_t *wday)
 #endif
 }
 
-/**
-  * @brief Set RTC alarm and activate it with IT mode with 64bit accuracy on subsecond param
-  *        Mainly used by Lorawan in RTC BIN or MIX mode
-  * @param name: ALARM_A or ALARM_B if exists
-  * @param day: 1-31 (day of the month)
-  * @param hours: 0-12 or 0-23 depends on the hours mode.
-  * @param minutes: 0-59
-  * @param seconds: 0-59
-  * @param subSeconds: 0-999 milliseconds or 64bit nb of milliseconds in no BCD mode
-  * @param period: HOUR_AM or HOUR_PM if in 12 hours mode else ignored.
-  * @param mask: configure alarm behavior using alarmMask_t combination.
-  *              See AN4579 Table 5 for possible values.
-  * @retval None
-  */
 void RTC_StartAlarm64(alarm_t name, uint8_t day, uint8_t hours, uint8_t minutes, uint8_t seconds, uint64_t subSeconds, hourAM_PM_t period, uint8_t mask)
 {
 #if defined(USE_HALV2_DRIVER)
@@ -1374,30 +1283,12 @@ void RTC_StartAlarm64(alarm_t name, uint8_t day, uint8_t hours, uint8_t minutes,
 #endif /* USE_HALV2_DRIVER */
 }
 
-/**
-  * @brief Set RTC alarm and activate it with IT mode
-  * @param name: ALARM_A or ALARM_B if exists
-  * @param day: 1-31 (day of the month)
-  * @param hours: 0-12 or 0-23 depends on the hours mode.
-  * @param minutes: 0-59
-  * @param seconds: 0-59
-  * @param subSeconds: 0-999 milliseconds
-  * @param period: HOUR_AM or HOUR_PM if in 12 hours mode else ignored.
-  * @param mask: configure alarm behavior using alarmMask_t combination.
-  *              See AN4579 Table 5 for possible values.
-  * @retval None
-  */
 void RTC_StartAlarm(alarm_t name, uint8_t day, uint8_t hours, uint8_t minutes, uint8_t seconds, uint32_t subSeconds, hourAM_PM_t period, uint8_t mask)
 {
   /* Same RTC_StartAlarm where the nb of SubSeconds is lower than UINT32_MAX */
   RTC_StartAlarm64(name, day, hours, minutes, seconds, (uint64_t)subSeconds, period, mask);
 }
 
-/**
-  * @brief Disable RTC alarm
-  * @param name: ALARM_A or ALARM_B if exists
-  * @retval None
-  */
 void RTC_StopAlarm(alarm_t name)
 {
   /* Clear RTC Alarm Flag */
@@ -1423,11 +1314,6 @@ void RTC_StopAlarm(alarm_t name)
 #endif
 }
 
-/**
-  * @brief Check whether RTC alarm is set
-  * @param ALARM_A or ALARM_B if exists
-  * @retval True if Alarm is set
-  */
 bool RTC_IsAlarmSet(alarm_t name)
 {
   bool status = false;
@@ -1455,19 +1341,6 @@ bool RTC_IsAlarmSet(alarm_t name)
   return status;
 }
 
-/**
-  * @brief Get RTC alarm
-  * @param name: ALARM_A or ALARM_B if exists
-  * @param day: 1-31 day of the month (optional could be NULL)
-  * @param hours: 0-12 or 0-23 depends on the hours mode
-  * @param minutes: 0-59
-  * @param seconds: 0-59
-  * @param subSeconds: 0-999 (optional could be NULL)
-  * @param period: HOUR_AM or HOUR_PM (optional could be NULL)
-  * @param mask: alarm behavior using alarmMask_t combination (optional could be NULL)
-  *              See AN4579 Table 5 for possible values
-  * @retval None
-  */
 void RTC_GetAlarm(alarm_t name, uint8_t *day, uint8_t *hours, uint8_t *minutes, uint8_t *seconds, uint32_t *subSeconds, hourAM_PM_t *period, uint8_t *mask)
 {
 #if defined(USE_HALV2_DRIVER)
@@ -1588,13 +1461,6 @@ void RTC_GetAlarm(alarm_t name, uint8_t *day, uint8_t *hours, uint8_t *minutes, 
   }
 }
 
-/**
-  * @brief Attach alarm callback.
-  * @param func: pointer to the callback
-  * @param func: pointer to callback argument
-  * @param name: ALARM_A or ALARM_B if exists
-  * @retval None
-  */
 void attachAlarmCallback(voidCallbackPtr func, void *data, alarm_t name)
 {
 #if defined(ALARM_B_AVAILABLE)
@@ -1611,11 +1477,6 @@ void attachAlarmCallback(voidCallbackPtr func, void *data, alarm_t name)
   }
 }
 
-/**
-  * @brief Detach alarm callback.
-  * @param name: ALARM_A or ALARM_B if exists
-  * @retval None
-  */
 void detachAlarmCallback(alarm_t name)
 {
 #if defined(ALARM_B_AVAILABLE)
@@ -1634,10 +1495,8 @@ void detachAlarmCallback(alarm_t name)
 
 #if defined(USE_HALV2_DRIVER)
 /**
-  * @brief  Alarm A callback.
-  * @param  None
-  * @retval None
-  */
+ * @brief Forwards the HAL Alarm A event to the registered callback.
+ */
 void HAL_RTC_AlarmAEventCallback(void)
 {
   if (RTCUserCallback != NULL) {
@@ -1646,10 +1505,8 @@ void HAL_RTC_AlarmAEventCallback(void)
 }
 
 /**
-  * @brief  Alarm B callback.
-  * @param  None
-  * @retval None
-  */
+ * @brief Forwards the HAL Alarm B event to the registered callback.
+ */
 void HAL_RTC_AlarmBEventCallback(void)
 {
   if (RTCUserCallbackB != NULL) {
@@ -1657,6 +1514,10 @@ void HAL_RTC_AlarmBEventCallback(void)
   }
 }
 #else
+/**
+ * @brief Forwards the HAL Alarm A event to the registered callback.
+ * @param hrtc HAL RTC handle.
+ */
 void HAL_RTC_AlarmAEventCallback(RTC_HandleTypeDef *hrtc)
 {
   (void)hrtc;
@@ -1668,10 +1529,9 @@ void HAL_RTC_AlarmAEventCallback(RTC_HandleTypeDef *hrtc)
 
 #if defined(ALARM_B_AVAILABLE)
 /**
-  * @brief  Alarm B callback.
-  * @param  hrtc RTC handle
-  * @retval None
-  */
+ * @brief Forwards the HAL Alarm B event to the registered callback.
+ * @param hrtc HAL RTC handle.
+ */
 void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 {
   (void)hrtc;
@@ -1683,10 +1543,8 @@ void HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc)
 #endif
 #endif /* USE_HALV2_DRIVER */
 /**
-  * @brief  RTC Alarm IRQHandler
-  * @param  None
-  * @retval None
-  */
+ * @brief Dispatches the RTC alarm interrupt to the HAL handlers.
+ */
 void RTC_Alarm_IRQHandler(void)
 {
 #if defined(USE_HALV2_DRIVER)
@@ -1708,13 +1566,7 @@ void RTC_Alarm_IRQHandler(void)
 }
 
 #ifdef ONESECOND_IRQn
-/**
-  * @brief Attach Seconds interrupt callback.
-  * @note  stm32F1 has a second interrupt capability
-  *        other MCUs map this on their WakeUp feature
-  * @param func: pointer to the callback
-  * @retval None
-  */
+
 void attachSecondsIrqCallback(voidCallbackPtr func)
 {
   RTCSecondsIrqCallback = func;
@@ -1749,11 +1601,6 @@ void attachSecondsIrqCallback(voidCallbackPtr func)
 #endif /* USE_HALV2_DRIVER */
 }
 
-/**
-  * @brief Detach Seconds interrupt callback.
-  * @param None
-  * @retval None
-  */
 void detachSecondsIrqCallback(void)
 {
 #if defined(STM32F1xx)
@@ -1768,10 +1615,9 @@ void detachSecondsIrqCallback(void)
 
 #if defined(STM32F1xx)
 /**
-  * @brief  Seconds interrupt callback.
-  * @param  hrtc RTC handle
-  * @retval None
-  */
+ * @brief Forwards the HAL RTC event to the registered one-second callback.
+ * @param hrtc HAL RTC handle.
+ */
 void HAL_RTCEx_RTCEventCallback(RTC_HandleTypeDef *hrtc)
 {
   (void)hrtc;
@@ -1782,22 +1628,18 @@ void HAL_RTCEx_RTCEventCallback(RTC_HandleTypeDef *hrtc)
 }
 
 /**
-  * @brief  This function handles RTC Seconds interrupt request.
-  * @param  None
-  * @retval None
-  */
+ * @brief Handles the RTC one-second interrupt on STM32F1.
+ */
 void RTC_IRQHandler(void)
 {
   HAL_RTCEx_RTCIRQHandler(&RtcHandle);
 }
 
 #else
-/**
-  * @brief  WakeUp event mapping the Seconds interrupt callback.
-  * @param  hrtc RTC handle
-  * @retval None
-  */
 #if defined(USE_HALV2_DRIVER)
+/**
+ * @brief Forwards the HAL wakeup event to the registered one-second callback.
+ */
 void HAL_RTC_WakeUpTimerEventCallback()
 {
   if (RTCSecondsIrqCallback != NULL) {
@@ -1805,6 +1647,10 @@ void HAL_RTC_WakeUpTimerEventCallback()
   }
 }
 #else
+/**
+ * @brief Forwards the HAL wakeup event to the registered one-second callback.
+ * @param hrtc HAL RTC handle.
+ */
 void HAL_RTCEx_WakeUpTimerEventCallback(RTC_HandleTypeDef *hrtc)
 {
   (void)hrtc;
@@ -1816,10 +1662,8 @@ void HAL_RTCEx_WakeUpTimerEventCallback(RTC_HandleTypeDef *hrtc)
 #endif
 
 /**
-  * @brief  This function handles RTC Seconds through wakeup interrupt request.
-  * @param  None
-  * @retval None
-  */
+ * @brief Handles the RTC wakeup interrupt used for one-second events.
+ */
 void RTC_WKUP_IRQHandler(void)
 {
 #if defined(USE_HALV2_DRIVER)
@@ -1832,11 +1676,7 @@ void RTC_WKUP_IRQHandler(void)
 #endif /* ONESECOND_IRQn */
 
 #ifdef STM32WLxx
-/**
-  * @brief Attach SubSeconds underflow interrupt callback.
-  * @param func: pointer to the callback
-  * @retval None
-  */
+
 void attachSubSecondsUnderflowIrqCallback(voidCallbackPtr func)
 {
   /* Callback called on SSRU interrupt */
@@ -1850,11 +1690,6 @@ void attachSubSecondsUnderflowIrqCallback(voidCallbackPtr func)
   HAL_NVIC_EnableIRQ(TAMP_STAMP_LSECSS_SSRU_IRQn);
 }
 
-/**
-  * @brief Detach  SubSeconds underflow interrupt callback.
-  * @param None
-  * @retval None
-  */
 void detachSubSecondsUnderflowIrqCallback(void)
 {
   RTCSubSecondsUnderflowIrqCallback = NULL;
@@ -1864,6 +1699,10 @@ void detachSubSecondsUnderflowIrqCallback(void)
   HAL_NVIC_DisableIRQ(TAMP_STAMP_LSECSS_SSRU_IRQn);
 }
 
+/**
+ * @brief Forwards the HAL subsecond-underflow event to the registered callback.
+ * @param hrtc HAL RTC handle.
+ */
 void HAL_RTCEx_SSRUEventCallback(RTC_HandleTypeDef *hrtc)
 {
   (void)hrtc;

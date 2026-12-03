@@ -2,7 +2,7 @@
   ******************************************************************************
   * @file    STM32RTC.cpp
   * @author  Frederic Pillon
-  * @brief   Provides a RTC interface for Arduino
+  * @brief   Implements the STM32 RTC Arduino interface.
   *
   ******************************************************************************
   * @attention
@@ -41,22 +41,11 @@
 // Initialize static variable
 bool STM32RTC::_timeSet = false;
 
-/**
-  * @brief initializes the RTC
-  * @param format: hour format: HOUR_12 or HOUR_24(default)
-  * @retval None
-  */
 void STM32RTC::begin(Hour_Format format)
 {
   begin(false, format);
 }
 
-/**
-  * @brief initializes the RTC
-  * @param resetTime: if true reconfigures the RTC
-  * @param format: hour format: HOUR_12 or HOUR_24(default)
-  * @retval None
-  */
 void STM32RTC::begin(bool resetTime, Hour_Format format)
 {
   bool reinit;
@@ -111,36 +100,17 @@ void STM32RTC::begin(bool resetTime, Hour_Format format)
 #endif
 }
 
-/**
-  * @brief Deinitialize and stop the RTC
-  * @param None
-  * @retval None
-  */
 void STM32RTC::end(void)
 {
   RTC_DeInit(true);
   _timeSet = false;
 }
 
-/**
-  * @brief get the RTC clock source.
-  * @retval clock source: LSI_CLOCK, LSE_CLOCK or HSE_CLOCK
-  */
 STM32RTC::Source_Clock STM32RTC::getClockSource(void)
 {
   return _clockSource;
 }
 
-/**
-  * @brief set the RTC clock source and user (a)synchronous prescalers values.
-  * @note  By default LSI clock is selected. This method must be called before begin().
-  * @param source: clock source: LSI_CLOCK, LSE_CLOCK or HSE_CLOCK
-  * @param  predivA: Asynchronous prescaler value.
-  * @note   Reset value: RTC_AUTO_1_SECOND for STM32F1xx series, else (PREDIVA_MAX + 1)
-  * @param  predivS: Synchronous prescaler value.
-  * @note   Reset value: (PREDIVS_MAX + 1), not used for STM32F1xx series.
-  * @retval None
-  */
 void STM32RTC::setClockSource(Source_Clock source, uint32_t predivA, uint32_t predivS)
 {
   if (IS_CLOCK_SOURCE(source)) {
@@ -156,21 +126,11 @@ void STM32RTC::setClockSource(Source_Clock source, uint32_t predivA, uint32_t pr
   RTC_setPrediv(predivA, predivS);
 }
 
-/**
-  * @brief get the Binary Mode.
-  * @retval mode: MODE_BCD, MODE_BIN or MODE_MIX
-  */
 STM32RTC::Binary_Mode STM32RTC::getBinaryMode(void)
 {
   return _mode;
 }
 
-/**
-  * @brief set the Binary Mode. By default MODE_BCD is selected. This
-  *        method must be called before begin().
-  * @param mode: the RTC mode: MODE_BCD, MODE_BIN or MODE_MIX
-  * @retval None
-  */
 void STM32RTC::setBinaryMode(Binary_Mode mode)
 {
 #if defined(LL_RTC_BINARY_NONE)
@@ -181,14 +141,6 @@ void STM32RTC::setBinaryMode(Binary_Mode mode)
 #endif /* LL_RTC_BINARY_NONE */
 }
 
-/**
-  * @brief  get user (a)synchronous prescaler values if set else computed
-  *         ones for the current clock source.
-  * @param  predivA: pointer to the current Asynchronous prescaler value
-  * @param  predivS: pointer to the current Synchronous prescaler value,
-  *         not used for STM32F1xx series.
-  * @retval None
-  */
 void STM32RTC::getPrediv(uint32_t *predivA, uint32_t *predivS)
 {
   if ((predivA != nullptr)
@@ -200,27 +152,11 @@ void STM32RTC::getPrediv(uint32_t *predivA, uint32_t *predivS)
   }
 }
 
-/**
-  * @brief  set user (a)synchronous prescalers values.
-  * @note   This method must be called before begin().
-  * @param  predivA: Asynchronous prescaler value.
-  * @note   Reset value: RTC_AUTO_1_SECOND for STM32F1xx series, else (PREDIVA_MAX + 1)
-  * @param  predivS: Synchronous prescaler value.
-  * @note   Reset value: (PREDIVS_MAX + 1), not used for STM32F1xx series.
-  * @retval None
-  */
 void STM32RTC::setPrediv(uint32_t predivA, uint32_t predivS)
 {
   setClockSource(_clockSource, predivA, predivS);
 }
 
-/**
-  * @brief enable the RTC alarm.
-  * @param match: Alarm_Match configuration
-  * @param name: optional (default: ALARM_A)
-  *        ALARM_A or ALARM_B if exists
-  * @retval None
-  */
 void STM32RTC::enableAlarm(Alarm_Match match, Alarm name)
 {
 #if defined(ALARM_B_AVAILABLE)
@@ -283,69 +219,33 @@ void STM32RTC::enableAlarm(Alarm_Match match, Alarm name)
   }
 }
 
-/**
-  * @brief disable the RTC alarm.
-  * @param name: optional (default: ALARM_A)
-  *        ALARM_A or ALARM_B if exists
-  * @retval None
-  */
 void STM32RTC::disableAlarm(Alarm name)
 {
   RTC_StopAlarm(static_cast<alarm_t>(name));
 }
 
-
-/**
-  * @brief attach a callback to the RTC alarm interrupt.
-  * @param callback: pointer to the callback
-  * @param name: optional (default: ALARM_A)
-  *        ALARM_A or ALARM_B if exists
-  * @retval None
-  */
 void STM32RTC::attachInterrupt(voidFuncPtrParam callback, Alarm name)
 {
   attachInterrupt(callback, nullptr, name);
 }
 
-/**
-  * @brief attach a callback to the RTC alarm interrupt.
-  * @param callback: pointer to the callback
-  * @param data: pointer to callback argument if any (default: nullptr)
-  * @param name: optional (default: ALARM_A)
-  *        ALARM_A or ALARM_B if exists
-  * @retval None
-  */
 void STM32RTC::attachInterrupt(voidFuncPtrParam callback, void *data, Alarm name)
 {
   attachAlarmCallback(callback, data, static_cast<alarm_t>(name));
 }
 
-/**
-  * @brief detach the RTC alarm callback.
-  * @param name: optional (default: ALARM_A)
-  *        ALARM_A or ALARM_B if exists
-  * @retval None
-  */
 void STM32RTC::detachInterrupt(Alarm name)
 {
   detachAlarmCallback(static_cast<alarm_t>(name));
 }
 
 #ifdef ONESECOND_IRQn
-/**
-  * @brief attach a callback to the RTC Seconds interrupt.
-  * @param callback: pointer to the callback
-  * @retval None
-  */
+
 void STM32RTC::attachSecondsInterrupt(voidFuncPtrParam callback)
 {
   attachSecondsIrqCallback(callback);
 }
 
-/**
-  * @brief detach the RTC Seconds callback.
-  * @retval None
-  */
 void STM32RTC::detachSecondsInterrupt(void)
 {
   detachSecondsIrqCallback();
@@ -354,28 +254,18 @@ void STM32RTC::detachSecondsInterrupt(void)
 #endif /* ONESECOND_IRQn */
 
 #ifdef STM32WLxx
-/**
-  * @brief attach a callback to the RTC SubSeconds underflow interrupt.
-  * @note  only for STM32WLxx
-  * @param callback: pointer to the callback
-  * @retval None
-  */
+
 void STM32RTC::attachSubSecondsUnderflowInterrupt(voidFuncPtrParam callback)
 {
   attachSubSecondsUnderflowIrqCallback(callback);
 }
 
-/**
-  * @brief detach the RTC SubSeconds underflow callback.
-  * @retval None
-  */
 void STM32RTC::detachSubSecondsUnderflowInterrupt(void)
 {
   detachSubSecondsUnderflowIrqCallback();
 }
 
 #endif /* STM32WLxx */
-
 
 // Kept for compatibility. Use STM32LowPower library.
 void STM32RTC::standbyMode(void)
@@ -387,42 +277,24 @@ void STM32RTC::standbyMode(void)
  * Get Functions
  */
 
-/**
-  * @brief  get RTC subseconds.
-  * @retval return the current milliseconds from the RTC.
-  */
 uint32_t STM32RTC::getSubSeconds(void)
 {
   syncTime();
   return _subSeconds;
 }
 
-/**
-  * @brief  get RTC seconds.
-  * @retval return the current seconds from the RTC.
-  */
 uint8_t STM32RTC::getSeconds(void)
 {
   syncTime();
   return _seconds;
 }
 
-/**
-  * @brief  get RTC minutes.
-  * @retval return the current minutes from the RTC.
-  */
 uint8_t STM32RTC::getMinutes(void)
 {
   syncTime();
   return _minutes;
 }
 
-/**
-  * @brief  get RTC hours.
-  * @param  format: optional (default: nullptr)
-  *         pointer to the current hour period set in the RTC: AM or PM
-  * @retval return the current hours from the RTC.
-  */
 uint8_t STM32RTC::getHours(AM_PM *period)
 {
   syncTime();
@@ -432,16 +304,6 @@ uint8_t STM32RTC::getHours(AM_PM *period)
   return _hours;
 }
 
-/**
-  * @brief  get RTC time.
-  * @param  hours: pointer to the current hours
-  * @param  minutes: pointer to the current minutes
-  * @param  seconds: pointer to the current seconds
-  * @param  subSeconds: pointer to the current subSeconds (in milliseconds)
-  * @param  period: optional (default: nullptr)
-  *         pointer to the current hour period set in the RTC: AM or PM
-  * @retval none
-  */
 void STM32RTC::getTime(uint8_t *hours, uint8_t *minutes, uint8_t *seconds, uint32_t *subSeconds, AM_PM *period)
 {
   syncTime();
@@ -462,54 +324,30 @@ void STM32RTC::getTime(uint8_t *hours, uint8_t *minutes, uint8_t *seconds, uint3
   }
 }
 
-/**
-  * @brief  get RTC week day.
-  * @retval return the current week day from the RTC.
-  */
 uint8_t STM32RTC::getWeekDay(void)
 {
   syncDate();
   return _wday;
 }
 
-/**
-  * @brief  get RTC day.
-  * @retval return the current day from the RTC.
-  */
 uint8_t STM32RTC::getDay(void)
 {
   syncDate();
   return _day;
 }
 
-/**
-  * @brief  get RTC month.
-  * @retval return the current month from the RTC.
-  */
 uint8_t STM32RTC::getMonth(void)
 {
   syncDate();
   return _month;
 }
 
-/**
-  * @brief  get RTC year.
-  * @retval return the current year from the RTC.
-  */
 uint8_t STM32RTC::getYear(void)
 {
   syncDate();
   return _year;
 }
 
-/**
-  * @brief  get RTC time.
-  * @param  weekDay: pointer to the current weekDay
-  * @param  day: pointer to the current day
-  * @param  month: pointer to the current month
-  * @param  year: pointer to the current year
-  * @retval none
-  */
 void STM32RTC::getDate(uint8_t *weekDay, uint8_t *day, uint8_t *month, uint8_t *year)
 {
   syncDate();
@@ -527,12 +365,6 @@ void STM32RTC::getDate(uint8_t *weekDay, uint8_t *day, uint8_t *month, uint8_t *
   }
 }
 
-/**
-  * @brief  get RTC alarm subsecond.
-  * @param  name: optional (default: ALARM_A)
-  *         ALARM_A or ALARM_B if exists
-  * @retval return the current alarm subsecond.
-  */
 uint32_t STM32RTC::getAlarmSubSeconds(Alarm name)
 {
   uint32_t alarmSubSeconds = 0;
@@ -548,12 +380,6 @@ uint32_t STM32RTC::getAlarmSubSeconds(Alarm name)
   return alarmSubSeconds;
 }
 
-/**
-  * @brief  get RTC alarm second.
-  * @param  name: optional (default: ALARM_A)
-  *         ALARM_A or ALARM_B if exists
-  * @retval return the current alarm second.
-  */
 uint8_t STM32RTC::getAlarmSeconds(Alarm name)
 {
   uint8_t alarmSeconds = 0;
@@ -569,12 +395,6 @@ uint8_t STM32RTC::getAlarmSeconds(Alarm name)
   return alarmSeconds;
 }
 
-/**
-  * @brief  get RTC alarm minute.
-  * @param  name: optional (default: ALARM_A)
-  *         ALARM_A or ALARM_B if exists
-  * @retval return the current alarm minute.
-  */
 uint8_t STM32RTC::getAlarmMinutes(Alarm name)
 {
   uint8_t alarmMinutes = 0;
@@ -590,25 +410,11 @@ uint8_t STM32RTC::getAlarmMinutes(Alarm name)
   return alarmMinutes;
 }
 
-/**
-  * @brief  get RTC alarm hour.
-  * @param name: optional (default: ALARM_A)
-  *        ALARM_A or ALARM_B if exists
-  * @retval return the current alarm hour.
-  */
 uint8_t STM32RTC::getAlarmHours(Alarm name)
 {
   return getAlarmHours(nullptr, name);
 }
 
-/**
-  * @brief  get RTC alarm hour.
-  * @param  format: optional (default: nullptr)
-  *         pointer to the current hour format set in the RTC: AM or PM
-  * @param  name: optional (default: ALARM_A)
-  *         ALARM_A or ALARM_B if exists
-  * @retval return the current alarm hour.
-  */
 uint8_t STM32RTC::getAlarmHours(AM_PM *period, Alarm name)
 {
   uint8_t alarmHours = 0;
@@ -630,12 +436,6 @@ uint8_t STM32RTC::getAlarmHours(AM_PM *period, Alarm name)
   return alarmHours;
 }
 
-/**
-  * @brief  get RTC alarm day.
-  * @param  name: optional (default: ALARM_A)
-  *         ALARM_A or ALARM_B if exists
-  * @retval return the current alarm day.
-  */
 uint8_t STM32RTC::getAlarmDay(Alarm name)
 {
   uint8_t alarmDay = 0;
@@ -651,23 +451,11 @@ uint8_t STM32RTC::getAlarmDay(Alarm name)
   return alarmDay;
 }
 
-/**
-  * @brief  get RTC alarm month.
-  * @NOTE   This function is kept for compatibility but the STM32 RTC
-  *         can't assign a month to an alarm. See board datasheet.
-  * @retval always returns 0
-  */
 uint8_t STM32RTC::getAlarmMonth(void)
 {
   return 0;
 }
 
-/**
-  * @brief  get RTC alarm year.
-  * @NOTE   This function is kept for compatibility but the STM32 RTC
-  *         can't assign a year to an alarm. See board datasheet.
-  * @retval always returns 0
-  */
 uint8_t STM32RTC::getAlarmYear(void)
 {
   return 0;
@@ -677,11 +465,6 @@ uint8_t STM32RTC::getAlarmYear(void)
  * Set Functions
  */
 
-/**
-  * @brief  set RTC subseconds.
-  * @param  subseconds: 0-999 milliseconds
-  * @retval none
-  */
 void STM32RTC::setSubSeconds(uint32_t subSeconds)
 {
   syncTime();
@@ -692,11 +475,6 @@ void STM32RTC::setSubSeconds(uint32_t subSeconds)
   _timeSet = true;
 }
 
-/**
-  * @brief  set RTC seconds.
-  * @param  seconds: 0-59
-  * @retval none
-  */
 void STM32RTC::setSeconds(uint8_t seconds)
 {
   syncTime();
@@ -707,11 +485,6 @@ void STM32RTC::setSeconds(uint8_t seconds)
   _timeSet = true;
 }
 
-/**
-  * @brief  set RTC minutes.
-  * @param  minutes: 0-59
-  * @retval none
-  */
 void STM32RTC::setMinutes(uint8_t minutes)
 {
   syncTime();
@@ -722,12 +495,6 @@ void STM32RTC::setMinutes(uint8_t minutes)
   _timeSet = true;
 }
 
-/**
-  * @brief  set RTC hours.
-  * @param  hours: 0-23
-  * @param  period: hour format AM or PM (optional)
-  * @retval none
-  */
 void STM32RTC::setHours(uint8_t hours, AM_PM period)
 {
   syncTime();
@@ -741,15 +508,6 @@ void STM32RTC::setHours(uint8_t hours, AM_PM period)
   _timeSet = true;
 }
 
-/**
-  * @brief  set RTC time.
-  * @param  hours: 0-23
-  * @param  minutes: 0-59
-  * @param  seconds: 0-59
-  * @param  subSeconds: 0-999 (optional)
-  * @param  period: hour format AM or PM (optional)
-  * @retval none
-  */
 void STM32RTC::setTime(uint8_t hours, uint8_t minutes, uint8_t seconds, uint32_t subSeconds, AM_PM period)
 {
   syncTime();
@@ -772,11 +530,6 @@ void STM32RTC::setTime(uint8_t hours, uint8_t minutes, uint8_t seconds, uint32_t
   _timeSet = true;
 }
 
-/**
-  * @brief  set RTC week day.
-  * @param  week day: 1-7 (Monday first)
-  * @retval none
-  */
 void STM32RTC::setWeekDay(uint8_t weekDay)
 {
   syncDate();
@@ -787,11 +540,6 @@ void STM32RTC::setWeekDay(uint8_t weekDay)
   _timeSet = true;
 }
 
-/**
-  * @brief  set RTC day.
-  * @param  day: 1-31
-  * @retval none
-  */
 void STM32RTC::setDay(uint8_t day)
 {
   syncDate();
@@ -802,11 +550,6 @@ void STM32RTC::setDay(uint8_t day)
   _timeSet = true;
 }
 
-/**
-  * @brief  set RTC month.
-  * @param  month: 1-12
-  * @retval none
-  */
 void STM32RTC::setMonth(uint8_t month)
 {
   syncDate();
@@ -817,11 +560,6 @@ void STM32RTC::setMonth(uint8_t month)
   _timeSet = true;
 }
 
-/**
-  * @brief  set RTC year.
-  * @param  year: 0-99
-  * @retval none
-  */
 void STM32RTC::setYear(uint8_t year)
 {
   syncDate();
@@ -832,13 +570,6 @@ void STM32RTC::setYear(uint8_t year)
   _timeSet = true;
 }
 
-/**
-  * @brief  set RTC calendar.
-  * @param  day: 1-31
-  * @param  month: 1-12
-  * @param  year: 0-99
-  * @retval none
-  */
 void STM32RTC::setDate(uint8_t day, uint8_t month, uint8_t year)
 {
   syncDate();
@@ -855,14 +586,6 @@ void STM32RTC::setDate(uint8_t day, uint8_t month, uint8_t year)
   _timeSet = true;
 }
 
-/**
-  * @brief  set RTC calendar.
-  * @param  weekDay: 1-7 (Monday first)
-  * @param  day: 1-31
-  * @param  month: 1-12
-  * @param  year: 0-99
-  * @retval none
-  */
 void STM32RTC::setDate(uint8_t weekDay, uint8_t day, uint8_t month, uint8_t year)
 {
   syncDate();
@@ -882,13 +605,6 @@ void STM32RTC::setDate(uint8_t weekDay, uint8_t day, uint8_t month, uint8_t year
   _timeSet = true;
 }
 
-/**
-  * @brief  set RTC alarm subseconds.
-  * @param  subseconds: 0-999 (in ms) or 32bit nb of milliseconds in BIN mode
-  * @param name: optional (default: ALARM_A)
-  *        ALARM_A or ALARM_B if exists
-  * @retval none
-  */
 void STM32RTC::setAlarmSubSeconds(uint32_t subSeconds, Alarm name)
 {
 #if !defined(RTC_ALARM_B) && !defined(USE_HALV2_DRIVER)
@@ -906,13 +622,6 @@ void STM32RTC::setAlarmSubSeconds(uint32_t subSeconds, Alarm name)
   }
 }
 
-/**
-  * @brief  set RTC alarm second.
-  * @param  seconds: 0-59
-  * @param  name: optional (default: ALARM_A)
-  *         ALARM_A or ALARM_B if exists
-  * @retval none
-  */
 void STM32RTC::setAlarmSeconds(uint8_t seconds, Alarm name)
 {
   if (seconds < 60) {
@@ -929,13 +638,6 @@ void STM32RTC::setAlarmSeconds(uint8_t seconds, Alarm name)
   }
 }
 
-/**
-  * @brief  set RTC alarm minute.
-  * @param  minutes: 0-59
-  * @param name: optional (default: ALARM_A)
-  *        ALARM_A or ALARM_B if exists
-  * @retval none
-  */
 void STM32RTC::setAlarmMinutes(uint8_t minutes, Alarm name)
 {
   if (minutes < 60) {
@@ -952,26 +654,11 @@ void STM32RTC::setAlarmMinutes(uint8_t minutes, Alarm name)
   }
 }
 
-/**
-  * @brief  set RTC alarm hour.
-  * @param  hour: 0-23 or 0-12
-  * @param  name: optional (default: ALARM_A)
-  *         ALARM_A or ALARM_B if exists
-  * @retval none
-  */
 void STM32RTC::setAlarmHours(uint8_t hours, Alarm name)
 {
   setAlarmHours(hours, AM, name);
 }
 
-/**
-  * @brief  set RTC alarm hour.
-  * @param  hour: 0-23 or 0-12
-  * @param  period: hour format AM or PM (optional)
-  * @param  name: optional (default: ALARM_A)
-  *         ALARM_A or ALARM_B if exists
-  * @retval none
-  */
 void STM32RTC::setAlarmHours(uint8_t hours, AM_PM period, Alarm name)
 {
   if (hours < 24) {
@@ -994,56 +681,21 @@ void STM32RTC::setAlarmHours(uint8_t hours, AM_PM period, Alarm name)
   }
 }
 
-
-/**
-  * @brief  set RTC alarm time.
-  * @param  subSeconds: 0-999 ms or 32bit nb of milliseconds in BIN mode
-  * @param  name: ALARM_A or ALARM_B if exists
-  * @retval none
-  */
 void STM32RTC::setAlarmTime(uint32_t subSeconds, Alarm name)
 {
   setAlarmTime(0, 0, 0, subSeconds, AM, name);
 }
 
-/**
-  * @brief  set RTC alarm time.
-  * @param  hours: 0-23
-  * @param  minutes: 0-59
-  * @param  seconds: 0-59
-  * @param  name: ALARM_A or ALARM_B if exists
-  * @retval none
-  */
 void STM32RTC::setAlarmTime(uint8_t hours, uint8_t minutes, uint8_t seconds, Alarm name)
 {
   setAlarmTime(hours, minutes, seconds, 0, AM, name);
 }
 
-/**
-  * @brief  set RTC alarm time.
-  * @param  hours: 0-23
-  * @param  minutes: 0-59
-  * @param  seconds: 0-59
-  * @param  subSeconds: 0-999 ms or 32bit nb of milliseconds in BIN mode
-  * @param  name: ALARM_A or ALARM_B if exists
-  * @retval none
-  */
 void STM32RTC::setAlarmTime(uint8_t hours, uint8_t minutes, uint8_t seconds, uint32_t subSeconds, Alarm name)
 {
   setAlarmTime(hours, minutes, seconds, subSeconds, AM, name);
 }
 
-/**
-  * @brief  set RTC alarm time.
-  * @param  hours: 0-23 (not used in BIN mode)
-  * @param  minutes: 0-59 (not used in BIN mode)
-  * @param  seconds: 0-59 (not used in BIN mode)
-  * @param  subSeconds: 0-999 ms (optional) or 32bit nb of milliseconds in BIN mode
-  * @param  period: hour format AM or PM (optional)
-  * @param  name: optional (default: ALARM_A)
-  *         ALARM_A or ALARM_B if exists
-  * @retval none
-  */
 void STM32RTC::setAlarmTime(uint8_t hours, uint8_t minutes, uint8_t seconds, uint32_t subSeconds, AM_PM period, Alarm name)
 {
   setAlarmHours(hours, period, name);
@@ -1052,13 +704,6 @@ void STM32RTC::setAlarmTime(uint8_t hours, uint8_t minutes, uint8_t seconds, uin
   setAlarmSubSeconds(subSeconds, name);
 }
 
-/**
-  * @brief  set RTC alarm day.
-  * @param  day: 1-31
-  * @param  name: optional (default: ALARM_A)
-  *         ALARM_A or ALARM_B if exists
-  * @retval none
-  */
 void STM32RTC::setAlarmDay(uint8_t day, Alarm name)
 {
   if ((day >= 1) && (day <= 31)) {
@@ -1075,38 +720,16 @@ void STM32RTC::setAlarmDay(uint8_t day, Alarm name)
   }
 }
 
-/**
-  * @brief  set RTC alarm month.
-  * @NOTE   This function is kept for compatibility but the STM32 RTC
-  *         can't assign a month to an alarm. See board datasheet.
-  * @param  month is ignored.
-  */
 void STM32RTC::setAlarmMonth(uint8_t month)
 {
   UNUSED(month);
 }
 
-/**
-  * @brief  set RTC alarm year.
-  * @NOTE   This function is kept for compatibility but the STM32 RTC
-  *         can't assign a year to an alarm. See board datasheet.
-  * @param  year is ignored.
-  */
 void STM32RTC::setAlarmYear(uint8_t year)
 {
   UNUSED(year);
 }
 
-/**
-  * @brief  set RTC alarm date.
-  * @NOTE   Parameters month and year are ignored because the STM32 RTC can't
-  *         assign a month or year to an alarm. See board datasheet.
-  * @param  day: 1-31
-  * @param  month is ignored
-  * @param  year is ignored
-  * @param name: optional (default: ALARM_A)
-  *        ALARM_A or ALARM_B if exists
-  */
 void STM32RTC::setAlarmDate(uint8_t day, uint8_t month, uint8_t year, Alarm name)
 {
   UNUSED(month);
@@ -1115,11 +738,6 @@ void STM32RTC::setAlarmDate(uint8_t day, uint8_t month, uint8_t year, Alarm name
   setAlarmDay(day, name);
 }
 
-/**
-  * @brief  get epoch time
-  * @param  subSeconds: optional pointer to where to store subseconds of the epoch in ms
-  * @retval epoch time in seconds
-  */
 time_t STM32RTC::getEpoch(uint32_t *subSeconds)
 {
   struct tm tm;
@@ -1152,32 +770,16 @@ time_t STM32RTC::getEpoch(uint32_t *subSeconds)
   return mktime(&tm);
 }
 
-/**
-  * @brief  get epoch time since 1st January 2000, 00:00:00
-  * @retval epoch time in seconds
-  */
 time_t STM32RTC::getY2kEpoch(void)
 {
   return (getEpoch() - EPOCH_TIME_OFF);
 }
 
-/**
-  * @brief  get alarm epoch time
-  * @param  name: ALARM_A or ALARM_B if exists
-  * @retval epoch time in seconds
-  */
 time_t STM32RTC::getAlarmEpoch(Alarm name)
 {
   return getAlarmEpoch(nullptr, name);
 }
 
-/**
-  * @brief  get alarm epoch time
-  * @param  subSeconds: optional pointer to where to store subseconds of the epoch in ms
-  * @param  name: optional (default: ALARM_A)
-  *         ALARM_A or ALARM_B if exists
-  * @retval epoch time in seconds
-  */
 time_t STM32RTC::getAlarmEpoch(uint32_t *subSeconds, Alarm name)
 {
   struct tm tm;
@@ -1215,26 +817,11 @@ time_t STM32RTC::getAlarmEpoch(uint32_t *subSeconds, Alarm name)
   return mktime(&tm);
 }
 
-/**
-  * @brief  set RTC alarm from epoch time
-  * @param  epoch time in seconds
-  * @param  Alarm_Match match enum
-  * @param  name: optional (default: ALARM_A)
-  *         ALARM_A or ALARM_B if exists
-  */
 void STM32RTC::setAlarmEpoch(time_t ts, Alarm_Match match, Alarm name)
 {
   setAlarmEpoch(ts, match, 0, name);
 }
 
-/**
-  * @brief  set RTC alarm from epoch time
-  * @param  epoch time in seconds
-  * @param  Alarm_Match match enum
-  * @param  subSeconds optional subSeconds in ms (default: 0)
-  * @param  name: optional (default: ALARM_A)
-  *         ALARM_A or ALARM_B if exists
-  */
 void STM32RTC::setAlarmEpoch(time_t ts, Alarm_Match match, uint32_t subSeconds, Alarm name)
 {
   if (ts < EPOCH_TIME_OFF) {
@@ -1255,11 +842,6 @@ void STM32RTC::setAlarmEpoch(time_t ts, Alarm_Match match, uint32_t subSeconds, 
   enableAlarm(match, name);
 }
 
-/**
-  * @brief  set RTC time from epoch time
-  * @param  epoch time in seconds
-  * @param  subSeconds subSeconds in ms
-  */
 void STM32RTC::setEpoch(time_t ts, uint32_t subSeconds)
 {
   if (ts < EPOCH_TIME_OFF) {
@@ -1291,19 +873,11 @@ void STM32RTC::setEpoch(time_t ts, uint32_t subSeconds)
   _timeSet = true;
 }
 
-/**
-  * @brief  set RTC time from epoch time since 1st January 2000, 00:00:00
-  * @param  epoch time in seconds
-  */
 void STM32RTC::setY2kEpoch(time_t ts)
 {
   setEpoch(ts + EPOCH_TIME_OFF);
 }
 
-/**
-  * @brief  configure RTC source clock for low power
-  * @param  none
-  */
 void STM32RTC::configForLowPower(Source_Clock source)
 {
 #if defined(HAL_PWR_MODULE_ENABLED) || (defined(USE_HAL_PWR_MODULE) && (USE_HAL_PWR_MODULE == 1))
@@ -1336,21 +910,11 @@ void STM32RTC::configForLowPower(Source_Clock source)
 #endif
 }
 
-/**
-  * @brief Check whether RTC alarm is set
-  * @param name: optional (default: ALARM_A)
-  *        ALARM_A or ALARM_B if exists
-  * @retval True if Alarm is set
-  */
 bool STM32RTC::isAlarmEnabled(Alarm name)
 {
   return RTC_IsAlarmSet(static_cast<alarm_t>(name));
 }
 
-/**
-  * @brief  synchronise the time from the current RTC one
-  * @param  none
-  */
 void STM32RTC::syncTime(void)
 {
   hourAM_PM_t p = HOUR_AM;
@@ -1359,10 +923,6 @@ void STM32RTC::syncTime(void)
   _hoursPeriod = (p == HOUR_AM) ? AM : PM;
 }
 
-/**
-  * @brief  synchronise the time from the current RTC one
-  * @param  none
-  */
 void STM32RTC::syncDate(void)
 {
   RTC_GetDate(&_year, &_month, &_day, &_wday);
@@ -1371,11 +931,6 @@ void STM32RTC::syncDate(void)
 #endif /* STM32F1xx */
 }
 
-/**
-  * @brief  synchronise the specified alarm time from the current RTC one
-  * @param  name: optional (default: ALARM_A)
-  *         ALARM_A or ALARM_B if exists
-  */
 void STM32RTC::syncAlarmTime(Alarm name)
 {
   hourAM_PM_t p = HOUR_AM;
