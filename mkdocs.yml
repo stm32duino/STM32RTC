@@ -1,0 +1,13 @@
+site_name: STM32duino RTC
+site_description: STM32duino RTC Arduino library API reference
+site_url: https://stm32duino.github.io/STM32RTC/
+repo_name: stm32duino/STM32RTC
+repo_url: https://github.com/stm32duino/STM32RTC
+docs_dir: api-docs/html
+
+theme:
+  name: material
+
+extra:
+  version:
+    provider: mike

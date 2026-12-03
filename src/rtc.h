@@ -2,7 +2,7 @@
   ******************************************************************************
   * @file    rtc.h
   * @author  Frederic Pillon
-  * @brief   Header for RTC driver
+  * @brief   Internal interface for the STM32 RTC driver.
   ******************************************************************************
   * @attention
   *
@@ -101,6 +101,7 @@ typedef enum {
 #endif
 } alarm_t;
 
+/** @brief Callback type used by RTC interrupt registration functions. */
 typedef void(*voidCallbackPtr)(void *);
 
 /* Exported constants --------------------------------------------------------*/
@@ -215,38 +216,167 @@ typedef void(*voidCallbackPtr)(void *);
 /* Exported macro ------------------------------------------------------------*/
 /* Exported functions ------------------------------------------------------- */
 #if !defined(USE_HALV2_DRIVER)
+/**
+ * @brief Returns the HAL RTC handle.
+ * @return Pointer to the RTC handle.
+ * @note Available only with the HAL driver version 1.
+ */
 RTC_HandleTypeDef *RTC_GetHandle(void);
 #endif
+/**
+ * @brief Selects the RTC clock source.
+ * @param source RTC clock source.
+ */
 void RTC_SetClockSource(sourceClock_t source);
+/**
+ * @brief Reads the configured or calculated RTC prescalers.
+ * @param asynch Receives the asynchronous prescaler.
+ * @param synch Receives the synchronous prescaler; unused on STM32F1.
+ */
 void RTC_getPrediv(uint32_t *asynch, uint32_t *synch);
+/**
+ * @brief Configures the RTC prescalers.
+ * @param asynch Asynchronous prescaler value.
+ * @param synch Synchronous prescaler value; unused on STM32F1.
+ */
 void RTC_setPrediv(uint32_t asynch, uint32_t synch);
 
+/**
+ * @brief Initializes the RTC hardware and calendar.
+ * @param format 12-hour or 24-hour format.
+ * @param mode BCD, binary, or mixed RTC mode.
+ * @param source RTC clock source.
+ * @param reset Forces RTC initialization, even if it is already configured.
+ * @return True when the RTC required initialization; otherwise false.
+ * @note Initialization sets the default calendar date to 2001-01-01.
+ */
 bool RTC_init(hourFormat_t format, binaryMode_t mode, sourceClock_t source, bool reset);
+/**
+ * @brief Deinitializes the RTC and disables its interrupts.
+ * @param reset_cb If true, clears the registered RTC callbacks.
+ */
 void RTC_DeInit(bool reset_cb);
+/**
+ * @brief Checks whether the RTC has been configured.
+ * @return True if the RTC is configured; otherwise false.
+ */
 bool RTC_IsConfigured(void);
 
+/**
+ * @brief Sets the RTC time.
+ * @param hours Hour value in the selected hour format.
+ * @param minutes Minute value in the range 0-59.
+ * @param seconds Second value in the range 0-59.
+ * @param subSeconds Subsecond value; currently unused by the HAL setter.
+ * @param period AM or PM when using 12-hour format.
+ */
 void RTC_SetTime(uint8_t hours, uint8_t minutes, uint8_t seconds, uint32_t subSeconds, hourAM_PM_t period);
+/**
+ * @brief Reads the RTC time.
+ * @param hours Receives the hour value.
+ * @param minutes Receives the minute value.
+ * @param seconds Receives the second value.
+ * @param subSeconds Optional pointer receiving subseconds in milliseconds.
+ * @param period Optional pointer receiving AM or PM.
+ * @note The hours, minutes, and seconds pointers must all be non-null.
+ */
 void RTC_GetTime(uint8_t *hours, uint8_t *minutes, uint8_t *seconds, uint32_t *subSeconds, hourAM_PM_t *period);
 
+/**
+ * @brief Sets the RTC calendar date.
+ * @param year Year value in the range 0-99.
+ * @param month Month value in the range 1-12.
+ * @param day Day value in the range 1-31.
+ * @param wday Weekday value in the range 1-7.
+ */
 void RTC_SetDate(uint8_t year, uint8_t month, uint8_t day, uint8_t wday);
+/**
+ * @brief Reads the RTC calendar date.
+ * @param year Receives the year value.
+ * @param month Receives the month value.
+ * @param day Receives the day value.
+ * @param wday Receives the weekday value.
+ * @note All output pointers must be non-null.
+ */
 void RTC_GetDate(uint8_t *year, uint8_t *month, uint8_t *day, uint8_t *wday);
 
+/**
+ * @brief Configures and enables an RTC alarm interrupt.
+ * @param name Alarm to configure.
+ * @param day Day of the month, in the range 1-31.
+ * @param hours Hour value in the selected hour format.
+ * @param minutes Minute value in the range 0-59.
+ * @param seconds Second value in the range 0-59.
+ * @param subSeconds Subsecond value in milliseconds.
+ * @param period AM or PM when using 12-hour format.
+ * @param mask Alarm field-match mask.
+ */
 void RTC_StartAlarm(alarm_t name, uint8_t day, uint8_t hours, uint8_t minutes, uint8_t seconds, uint32_t subSeconds, hourAM_PM_t period, uint8_t mask);
+/**
+ * @brief Configures and enables an RTC alarm with 64-bit subsecond precision.
+ * @param name Alarm to configure.
+ * @param day Day of the month, in the range 1-31.
+ * @param hours Hour value in the selected hour format.
+ * @param minutes Minute value in the range 0-59.
+ * @param seconds Second value in the range 0-59.
+ * @param subSeconds Subsecond value in milliseconds.
+ * @param period AM or PM when using 12-hour format.
+ * @param mask Alarm field-match mask.
+ * @note Used by binary and mixed RTC modes for extended subsecond values.
+ */
 void RTC_StartAlarm64(alarm_t name, uint8_t day, uint8_t hours, uint8_t minutes, uint8_t seconds, uint64_t subSeconds, hourAM_PM_t period, uint8_t mask);
+/** @brief Disables an RTC alarm.
+ *  @param name Alarm to disable.
+ */
 void RTC_StopAlarm(alarm_t name);
+/**
+ * @brief Checks whether an RTC alarm interrupt is enabled.
+ * @param name Alarm to check.
+ * @return True if the alarm interrupt is enabled; otherwise false.
+ */
 bool RTC_IsAlarmSet(alarm_t name);
+/**
+ * @brief Reads the configured RTC alarm.
+ * @param name Alarm to read.
+ * @param day Optional pointer receiving the alarm day.
+ * @param hours Receives the alarm hour.
+ * @param minutes Receives the alarm minute.
+ * @param seconds Receives the alarm second.
+ * @param subSeconds Optional pointer receiving subseconds in milliseconds.
+ * @param period Optional pointer receiving AM or PM.
+ * @param mask Optional pointer receiving the alarm field-match mask.
+ * @note The hours, minutes, and seconds pointers must all be non-null.
+ */
 void RTC_GetAlarm(alarm_t name, uint8_t *day, uint8_t *hours, uint8_t *minutes, uint8_t *seconds, uint32_t *subSeconds, hourAM_PM_t *period, uint8_t *mask);
+/**
+ * @brief Registers the callback and user data for an RTC alarm.
+ * @param func Callback invoked when the alarm interrupt fires.
+ * @param data User data passed to the callback.
+ * @param name Alarm whose callback is registered.
+ */
 void attachAlarmCallback(voidCallbackPtr func, void *data, alarm_t name);
+/** @brief Clears the callback and user data for an RTC alarm.
+ *  @param name Alarm whose callback is cleared.
+ */
 void detachAlarmCallback(alarm_t name);
 #ifdef ONESECOND_IRQn
+/** @brief Registers a callback for the RTC one-second interrupt.
+ *  @param func Callback invoked on each one-second event.
+ */
 void attachSecondsIrqCallback(voidCallbackPtr func);
+/** @brief Clears the RTC one-second interrupt callback. */
 void detachSecondsIrqCallback(void);
 #endif /* ONESECOND_IRQn */
 #ifdef STM32WLxx
+/** @brief Registers a callback for the RTC subsecond-underflow interrupt.
+ *  @param func Callback invoked when the subsecond counter underflows.
+ */
 void attachSubSecondsUnderflowIrqCallback(voidCallbackPtr func);
+/** @brief Clears the RTC subsecond-underflow interrupt callback. */
 void detachSubSecondsUnderflowIrqCallback(void);
 #endif /* STM32WLxx */
 #if defined(STM32F1xx)
+/** @brief Stores the RTC date in backup registers on STM32F1. */
 void RTC_StoreDate(void);
 #endif
 

@@ -168,9 +168,10 @@ Some STM32 RTC have a binary mode with 32-bit free-running counter
 in addition to their BCD mode for calendar (for example stm32wl55).
 Combined with BCD this is the MIX mode. Only using the binary counter is the BIN mode.
 Three RTC functional modes are available:
-  - `STM32RTC::MODE_BCD`
-  - `STM32RTC::MODE_MIX`
-  - `STM32RTC::MODE_BIN`
+
+- `STM32RTC::MODE_BCD`
+- `STM32RTC::MODE_MIX`
+- `STM32RTC::MODE_BIN`
 
 * **`Binary_Mode getBinaryMode(void);`**
 * **`void setBinaryMode(Binary_Mode mode);`**
@@ -204,3 +205,7 @@ Returns True if the current Hour Format is HOUR_24 else false if Hour format is 
 
 Source files available at:
 https://github.com/stm32duino/STM32RTC
+
+## Documentation
+
+See the [STM32RTC API documentation](https://stm32duino.github.io/STM32RTC/).
