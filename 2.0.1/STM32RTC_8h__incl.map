@@ -1,0 +1,9 @@
+<map id="src/STM32RTC.h" name="src/STM32RTC.h">
+<area shape="rect" id="Node000001" title="Provides an RTC interface for Arduino." alt="" coords="76,5,200,33"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,81,89,109"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="124,33,77,73,73,69,119,34"/>
+<area shape="rect" id="Node000003" title=" " alt="" coords="112,81,163,109"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="139,32,140,66,135,64,136,36"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="187,81,251,109"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="153,31,196,71,191,71,151,36"/>
+</map>
