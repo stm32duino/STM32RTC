@@ -39,6 +39,21 @@
 #include "stm32yyxx_ll_rtc.h"
 #include <string.h>
 
+#if !defined(CORE_CRITICAL_SECTION)
+/* Provided by the core since 3.2.0 */
+static inline uint32_t core_critical_enter(void)
+{
+  uint32_t primask = __get_PRIMASK();
+  __disable_irq();
+  return primask;
+}
+
+static inline void core_critical_exit(uint32_t primask)
+{
+  __set_PRIMASK(primask);
+}
+#endif
+
 #if !defined(HAL_RTC_MODULE_ONLY) && \
     (defined(HAL_RTC_MODULE_ENABLED) || (defined(USE_HAL_RTC_MODULE) && (USE_HAL_RTC_MODULE == 1)))
 #if defined(STM32MP1xx)
@@ -309,7 +324,9 @@ static void RTC_initClock(sourceClock_t source)
     Error_Handler();
   }
 #if defined(__HAL_RCC_RTC_CLK_ENABLE)
+  uint32_t primask = core_critical_enter();
   __HAL_RCC_RTC_CLK_ENABLE();
+  core_critical_exit(primask);
 #endif
 #endif /* USE_HALV2_DRIVER */
 }
@@ -574,12 +591,14 @@ bool RTC_init(hourFormat_t format, binaryMode_t mode, sourceClock_t source, bool
     resetBackupDomain();
   }
 
+  uint32_t primask = core_critical_enter();
 #ifdef __HAL_RCC_RTCAPB_CLK_ENABLE
   __HAL_RCC_RTCAPB_CLK_ENABLE();
 #endif
 #ifdef __HAL_RCC_RTC_ENABLE
   __HAL_RCC_RTC_ENABLE();
 #endif
+  core_critical_exit(primask);
 #endif /* USE_HALV2_DRIVER */
   isAlarmASet = RTC_IsAlarmSet(ALARM_A);
 #if defined(ALARM_B_AVAILABLE)
@@ -800,12 +819,14 @@ void RTC_DeInit(bool reset_cb)
 #else
   HAL_RTC_DeInit(&RtcHandle);
   /* Peripheral clock disable */
+  uint32_t primask = core_critical_enter();
 #ifdef __HAL_RCC_RTC_DISABLE
   __HAL_RCC_RTC_DISABLE();
 #endif
 #ifdef __HAL_RCC_RTCAPB_CLK_DISABLE
   __HAL_RCC_RTCAPB_CLK_DISABLE();
 #endif
+  core_critical_exit(primask);
   HAL_NVIC_DisableIRQ(RTC_Alarm_IRQn);
 #ifdef ONESECOND_IRQn
   HAL_NVIC_DisableIRQ(ONESECOND_IRQn);
