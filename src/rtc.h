@@ -43,6 +43,21 @@
 #include "backup.h"
 #include "clock.h"
 
+#if !defined(CORE_CRITICAL_SECTION)
+/* Provided by the core since 3.2.0 */
+static inline uint32_t core_critical_enter(void)
+{
+  uint32_t primask = __get_PRIMASK();
+  __disable_irq();
+  return primask;
+}
+
+static inline void core_critical_exit(uint32_t primask)
+{
+  __set_PRIMASK(primask);
+}
+#endif
+
 #if !defined(HAL_RTC_MODULE_ONLY) && \
     (defined(HAL_RTC_MODULE_ENABLED) || (defined(USE_HAL_RTC_MODULE) && (USE_HAL_RTC_MODULE == 1)))
 

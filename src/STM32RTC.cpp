@@ -35,21 +35,6 @@
   */
 #include "STM32RTC.h"
 
-#if !defined(CORE_CRITICAL_SECTION)
-/* Provided by the core since 3.2.0 */
-static inline uint32_t core_critical_enter(void)
-{
-  uint32_t primask = __get_PRIMASK();
-  __disable_irq();
-  return primask;
-}
-
-static inline void core_critical_exit(uint32_t primask)
-{
-  __set_PRIMASK(primask);
-}
-#endif
-
 #define EPOCH_TIME_OFF      946684800  // This is 1st January 2000, 00:00:00 in epoch time
 #define EPOCH_TIME_YEAR_OFF 100        // years since 1900
 
