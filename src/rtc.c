@@ -497,15 +497,18 @@ static void RTC_SetBinaryConf(void)
 {
 #if defined(USE_HALV2_DRIVER)
   if (LL_RTC_GetBinaryMode() != rtc_config.mode) {
-    LL_RTC_DisableWriteProtection();
-    LL_RTC_EnableInitMode();
-
+    HAL_RTC_DisableWriteProtection();
+    /* BIN and BCDU can only be written once INITF is set */
+    if (HAL_RTC_EnterInitMode() != HAL_OK) {
+      Error_Handler();
+    }
     LL_RTC_SetBinaryMode(rtc_config.mode);
     if (rtc_config.mode == HAL_RTC_MODE_MIX) {
       LL_RTC_SetBinMixBCDU(rtc_config.bcd_update);
     }
-    LL_RTC_DisableInitMode();
-    LL_RTC_EnableWriteProtection();
+    if ((HAL_RTC_ExitInitMode() != HAL_OK) || (HAL_RTC_EnableWriteProtection() != HAL_OK)) {
+      Error_Handler();
+    }
   }
 #else
   if (LL_RTC_GetBinaryMode(RTC) != RtcHandle.Init.BinMode) {
@@ -1053,7 +1056,10 @@ void RTC_StartAlarm64(alarm_t name, uint8_t day, uint8_t hours, uint8_t minutes,
 {
 #if defined(USE_HALV2_DRIVER)
   hal_rtc_alarm_t rtc_alarm = (name == ALARM_A) ? HAL_RTC_ALARM_A : HAL_RTC_ALARM_B;
-  hal_rtc_alarm_config_t rtc_alarm_config;
+  hal_rtc_alarm_config_t rtc_alarm_config = {
+    .subsec_auto_reload = HAL_RTC_ALARM_SUBSECONDS_AUTO_RELOAD_DISABLE,
+    .auto_clear = HAL_ALARM_AUTO_CLEAR_DISABLE
+  };
   hal_rtc_alarm_date_time_t rtc_alarm_date_time;
   /* Ignore time AM PM configuration if in 24 hours format */
   if (initFormat == HOUR_FORMAT_24) {
